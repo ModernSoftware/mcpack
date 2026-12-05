@@ -1,5 +1,8 @@
 # Trusted call identity
 
+For runnable local tests with two synthetic users, follow the
+[identity testing workshop](identity-testing.md).
+
 This is the first implementation slice for [#45](https://github.com/ModernSoftware/mcpack/issues/45).
 It propagates identity already verified by an embedding host. It does **not** verify
 JWT signatures, create an OAuth authorization server, map customers, enforce business

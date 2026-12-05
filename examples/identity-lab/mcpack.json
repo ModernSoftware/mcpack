@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "name": "local-identity-lab",
+  "version": "1.0.0",
+  "workers": {
+    "node": { "runtime": "node", "module": "./handlers.mjs", "maxConcurrent": 4 },
+    "python": { "runtime": "python", "module": "./handlers.py", "maxConcurrent": 4 }
+  },
+  "tools": [
+    {
+      "name": "whoami_node",
+      "worker": "node",
+      "handler": "whoami",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+    },
+    {
+      "name": "whoami_python",
+      "worker": "python",
+      "handler": "whoami",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+    }
+  ],
+  "resources": [
+    {
+      "name": "identity_node",
+      "uri": "identity://lab/node",
+      "worker": "node",
+      "handler": "identity",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "identity_python",
+      "uri": "identity://lab/python",
+      "worker": "python",
+      "handler": "identity",
+      "mimeType": "application/json"
+    }
+  ],
+  "prompts": [
+    { "name": "identity_node", "worker": "node", "handler": "identity" },
+    { "name": "identity_python", "worker": "python", "handler": "identity" }
+  ]
+}
