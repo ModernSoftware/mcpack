@@ -45,6 +45,11 @@ Send `Authorization: Bearer <token>` on every MCP request. Token values are not 
 arguments and are not implicitly forwarded to native workers. This is a service-token
 gate, not an OAuth authorization server or user identity contract.
 
+For signed access tokens use `--jwt-config /path/to/jwt.json` or the embedding
+`jwt` option. This validates the token, requires a per-call principal and exposes
+protected resource metadata. It is exclusive with service-token/custom authorization.
+See [JWT validation](jwt.md) and the [M2M workshop](jwt-testing.md).
+
 Non-loopback binding requires both authentication and an explicit Host allowlist:
 
 ```sh
@@ -76,8 +81,10 @@ await host.close();
 ```
 
 `authorize` receives method, URL, Headers, and an AbortSignal before the body is read.
-Return false to deny (401); exceptions produce a generic 500. The callback is bounded
-by the HTTP deadline. It may also return `{ principal }` to propagate a bounded trusted
+Return false to deny (401); ordinary exceptions produce a generic 500. The explicit
+`JwtAuthorizationError` class maps safe codes to 401, 403 or 503 without echoing
+credentials. The callback is bounded by the HTTP deadline. It may also return
+`{ principal }` to propagate a bounded trusted
 identity to every native operation. Set `requirePrincipal: true` to reject identity-free
 admission. The host must verify credentials first; scopes/ownership remain application
 policy. See [trusted call identity](identity.md) for the full contract, Node/Python examples

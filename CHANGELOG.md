@@ -1,12 +1,21 @@
 # Changelog
 
-## Unreleased — trusted call identity
+## Unreleased — v0.10.0 identity and JWT validation
+
+- Validate signed access tokens with JOSE, configured issuer/JWKS, strict algorithm,
+  time, audience/client and scope checks before native dispatch. Explicit Cognito M2M
+  mode binds recipient access to allowed machine clients plus resource-specific scopes.
+- Add HTTP `jwt` configuration and CLI `--jwt-config`, mandatory identity, protected
+  resource metadata and safe 401/403/503 responses. Existing boolean/local auth remains.
+- Add bounded JWKS fetch/cache/rotation behavior, signed-token adversarial tests and a
+  browser-free client-credentials lab with automatic renewal and no write replay.
+  Document a manual Cognito rehearsal; no live AWS provider acceptance is claimed yet.
 
 - Carry an optional bounded immutable principal from trusted HTTP/embedded hosts through
   runtime queues and IPC into Node/Python tool, resource and prompt call contexts.
 - Add opt-in `requirePrincipal` to reject identity-free protected operations; preserve
-  boolean service-token/local behavior without inventing user identity. JWT verification,
-  business authorization, Forge integration and customer mapping remain follow-up work.
+  boolean service-token/local behavior without inventing user identity. Business
+  authorization, Forge integration and customer mapping remain follow-up work.
 - Add mixed-user, legacy/modern HTTP, mutation/spoofing, queue/cancel/deadline and worker
   recovery regressions. Identity never belongs to persistent factory state.
 - Refresh the development MCP client's transitive `cross-spawn` lock from 7.0.6 to 7.1.2,

@@ -32,3 +32,7 @@ export { createMcpServer } from './server.js';
 export { serveHttp, bearerToken } from './http.js';
 
 export type { HttpOptions, HttpAuthorizationContext, HttpAuthorizationResult } from './http.js';
+
+export { createJwtAuthorizer, JwtAuthorizationError } from './jwt.js';
+
+export type { JwtAuthorizationOptions } from './jwt.js';

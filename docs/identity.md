@@ -4,10 +4,12 @@ For runnable local tests with two synthetic users, follow the
 [identity testing workshop](identity-testing.md).
 
 This is the first implementation slice for [#45](https://github.com/ModernSoftware/mcpack/issues/45).
-It propagates identity already verified by an embedding host. It does **not** verify
-JWT signatures, create an OAuth authorization server, map customers, enforce business
-permissions or make a deployment production-ready by itself. A JWT/JWKS adapter,
-Forge/export integration and the gas demo's customer mapping are follow-up work.
+It propagates identity already verified by an embedding host. The separate
+[JWT/JWKS validator](jwt.md) can now establish that identity for HTTP requests; the
+[M2M workshop](jwt-testing.md) exercises it with signed access tokens. Propagation
+does not create an OAuth authorization server, map customers, enforce business
+permissions or make a deployment production-ready by itself. Forge/export integration
+and the gas demo's customer mapping remain follow-up work.
 
 ## HTTP admission
 
@@ -21,7 +23,8 @@ Set `requirePrincipal: true` for a host whose operations require identity. Start
 requires an `authorize` callback, and a boolean `true` is then insufficient. The same
 requirement is applied to the host's runtime, so a missing principal cannot silently
 fall back to a configured demo user. Health endpoints remain identity-free and return
-only readiness. The CLI service-token mode has no user/JWT configuration in this slice.
+only readiness. CLI `--token-env` remains service-token-only; `--jwt-config` selects
+the separate JWT validation mode and automatically requires identity.
 
 ```ts
 import { serveHttp } from '@modern-software/mcpack';
