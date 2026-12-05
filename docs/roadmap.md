@@ -15,37 +15,43 @@ through issues and reviewed PRs in each repository.
   deterministic agent approval/reconciliation tests.
 - Forge native integration prototype verified; this is not yet its final project UI.
 
-## Next — distribute and gather operational evidence
+## v0.10.0 — trusted identity and JWT validation
 
-Approve v0.9.0, pin the example to that exact npm release, retain source-built CI,
-and collect sustained-load, full process-tree memory, restart and rolling-update
-results. Fix demonstrated defects before adding scope. The maintainer has reported
-AWS DNS/token/Inspector/Bedrock interoperability; that evidence is distinct from
-capacity, failover or security certification.
+- Bounded, immutable, per-invocation identity in Node/Python tools, resources and prompts.
+- Explicit required-principal mode and compatible local/service-token modes.
+- JWT/JWKS validation, resource-scoped authorization, protected-resource metadata
+  and CLI/HTTP host configuration with bounded key retrieval and safe errors.
+- Synthetic signed-token M2M lab, renewal, concurrent isolation and adversarial tests.
+- User-run Cognito M2M acceptance, recorded in the [workshop](jwt-testing.md), plus
+  safe diagnostics and app-client scope configuration guidance.
+
+The [0.10.0 release preparation](releases/v0.10.0.md) keeps publication separate
+from provider acceptance. After staging and maintainer approval, update consumer
+pins and retain source-built compatibility tests. Collect sustained-load, full
+process-tree memory, restart and rolling-update evidence separately.
 
 ## MCPack follow-up
 
 1. .NET runner with contract, cancellation, framing, lifecycle and packaging parity.
 2. Go runner with the same acceptance criteria.
-3. Evaluate request identity propagation and broader MCP capabilities against actual
-   consumer needs. Do not imply that a service token establishes tenant isolation.
+3. Extend provider interoperability and broader MCP capabilities against actual
+   consumer needs. Application authorization and tenant/customer mapping remain
+   separate from identity propagation; a service token does not establish a user.
 4. Consider worker pools, memory controls and operational tooling only with measured
    requirements and explicit failure semantics.
 
 ## Forge follow-up
 
 Work lives in [Modern MCP Forge](https://github.com/ModernSoftware/modern-mcp-forge).
-Its `v0.10.0` integration prototype is a step toward:
+The gas-demo workshops exercise native authoring, tests, prompts/resources and
+standalone export. Next work includes:
 
-1. Project-level native manifests/handlers in the developer's repo, Monaco editing,
-   diagnostics, worker health and deliberate reload. Verify standalone parity and
-   explicitly migrate old native definitions rather than silently changing their ABI.
-2. External MCP sources with clear authentication ownership and lifecycle handling.
-3. Developer-authored language bridges, starting with TypeScript/Python.
-4. One development endpoint combining native, bridged and external capabilities,
-   preserving source schemas/identity while handling name and URI collisions.
-5. Native MCPack export/deployment independent of the UI, plus tutorials and the
-   real application walkthrough.
+1. Pin released MCPack 0.10.0 and integrate JWT configuration/trusted identity in the
+   host and exported launch configuration. Preserve standalone parity and ownership.
+2. Finish the tracked dependency remediation with functional and export checks.
+3. Improve test-case authoring, response assertions and setup hooks.
+4. Complete the gas demo's authenticated customer mapping and AWS/Terraform
+   walkthrough, then produce the article and promotional video.
 
 External MCP/bridge aggregation remains Forge's responsibility. MCPack manifests
-and deployments remain native-only; .NET/Go are deferred beyond v0.9.0.
+and deployments remain native-only; .NET/Go are deferred beyond v0.10.0.

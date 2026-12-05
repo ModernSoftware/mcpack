@@ -1,6 +1,6 @@
 {
   "name": "@modern-software/mcpack",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Manifest-driven MCP servers with persistent Node and Python workers, stdio and Streamable HTTP",
   "type": "module",
   "license": "Apache-2.0",

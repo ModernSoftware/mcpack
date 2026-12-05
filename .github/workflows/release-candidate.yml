@@ -23,6 +23,10 @@ jobs:
       - run: npm run release:check
       - run: npm run benchmark -- --iterations 100 --output .release/benchmark.json
       - run: npm pack --pack-destination .release
+      - name: Record candidate revision
+        run: |
+          git rev-parse HEAD > .release/COMMIT
+          node -p "require('./package.json').version" > .release/VERSION
       - name: Record package digest
         run: sha256sum .release/*.tgz > .release/SHA256SUMS
       - uses: actions/upload-artifact@v4

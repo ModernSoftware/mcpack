@@ -80,7 +80,7 @@ The sample's application package pins the published version:
 ```json
 {
   "dependencies": {
-    "@modern-software/mcpack": "0.9.0"
+    "@modern-software/mcpack": "0.9.1"
   }
 }
 ```

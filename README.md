@@ -28,30 +28,31 @@ with explicit lifecycle, concurrency and failure handling.
 MCPack provides the native execution foundation for
 [**Modern MCP Forge**](https://github.com/ModernSoftware/modern-mcp-forge), our visual MCP
 development environment. Use it independently through the CLI or Node API, or develop
-native projects through Forge's integration. The Forge prototype is verified; full
-project-level integration remains on the roadmap.
+native projects through Forge's integration and export them for standalone execution.
+Forge's configuration for the new JWT host options follows separately.
 
 [**npm package**](https://www.npmjs.com/package/@modern-software/mcpack) ·
 [**Changelog**](CHANGELOG.md) · [**Benchmarks**](docs/performance.md)
 
-For the upcoming v0.10.0 authentication work, see [JWT validation](docs/jwt.md) and
+For v0.10.0 authentication and per-call identity, see [JWT validation](docs/jwt.md) and
 the [machine-to-machine testing workshop](docs/jwt-testing.md). An agent host can obtain
 signed tokens with client credentials, without a browser or exposing secrets to the LLM.
 
 ## Write handlers. Keep your runtime. Serve MCP.
 
-| Capability           | What you get                                                         |
-| -------------------- | -------------------------------------------------------------------- |
-| 🧩 One manifest      | Declare tools, resources, prompts, entrypoints, and worker settings. |
-| 🟢 Node + 🐍 Python  | Keep language-specific dependencies and persistent factory state.    |
-| 🔌 Two transports    | Start a stdio server or a standalone Streamable HTTP endpoint.       |
-| ⏱️ Bounded execution | Queue limits, deadlines, cancellation, and bounded shutdown.         |
-| 🛠️ Develop in Forge  | Test the same native manifest and code used by the standalone CLI.   |
+| Capability           | What you get                                                                    |
+| -------------------- | ------------------------------------------------------------------------------- |
+| 🧩 One manifest      | Declare tools, resources, prompts, entrypoints, and worker settings.            |
+| 🟢 Node + 🐍 Python  | Keep language-specific dependencies and persistent factory state.               |
+| 🔌 Two transports    | Start a stdio server or a standalone Streamable HTTP endpoint.                  |
+| ⏱️ Bounded execution | Queue limits, deadlines, cancellation, and bounded shutdown.                    |
+| 🛠️ Develop in Forge  | Test the same native manifest and code used by the standalone CLI.              |
+| 🔐 Trusted identity  | Verify JWT access tokens and pass a bounded principal to each Node/Python call. |
 
 ![MCPack architecture: clients reach one Node host backed by persistent Node and Python workers](https://raw.githubusercontent.com/ModernSoftware/mcpack/main/docs/assets/architecture.svg)
 
 **MCPack owns native execution and deployment.** Modern MCP Forge provides the development
-UI. External MCP connections and language bridges belong to Forge's integration roadmap;
+UI. External MCP connections and language bridges belong to Forge;
 MCPack does not bundle or proxy them.
 
 ## Run the example
@@ -220,15 +221,15 @@ MCPack is designed for **trusted application code and controlled service access*
 It supplies execution and transport controls; your deployment supplies TLS,
 identity policy, secret management and resource isolation.
 
-| Included                                                              | Boundary                                                                                     |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Bearer service token or custom authorization callback                 | Endpoint admission; no built-in OAuth issuer, tenant propagation or per-tool permissions     |
-| Host/Origin checks; authenticated non-loopback binding                | Terminate TLS at ingress and restrict direct backend access                                  |
-| Strict manifest/input/result validation and project entrypoint checks | Schema `format` assertions are not validated; handlers remain responsible for business rules |
-| Explicit worker environment forwarding                                | Use a secret manager/environment; never commit credentials in manifests                      |
-| Bounded requests, queues, deadlines, outputs and diagnostics          | Admission limits are not distributed rate limiting or memory quotas                          |
-| Process isolation and opt-in restart with backoff                     | Workers are not sandboxes; timeout/cancellation can fail sibling calls in that worker        |
-| No automatic operation replay                                         | Applications own idempotency and reconciliation of uncertain external writes                 |
+| Included                                                                      | Boundary                                                                                             |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| JWT validation, trusted per-call principal, or service-token/custom admission | Hosts choose authentication policy; applications enforce customer ownership and per-tool permissions |
+| Host/Origin checks; authenticated non-loopback binding                        | Terminate TLS at ingress and restrict direct backend access                                          |
+| Strict manifest/input/result validation and project entrypoint checks         | Schema `format` assertions are not validated; handlers remain responsible for business rules         |
+| Explicit worker environment forwarding                                        | Use a secret manager/environment; never commit credentials in manifests                              |
+| Bounded requests, queues, deadlines, outputs and diagnostics                  | Admission limits are not distributed rate limiting or memory quotas                                  |
+| Process isolation and opt-in restart with backoff                             | Workers are not sandboxes; timeout/cancellation can fail sibling calls in that worker                |
+| No automatic operation replay                                                 | Applications own idempotency and reconciliation of uncertain external writes                         |
 
 CI tests authentication failures, request limits, cancellation, crashes, recovery,
 cleanup and installed-package operation. The Support Desk sample has also been
@@ -267,9 +268,11 @@ workload before sizing replicas; multiple replicas do not share in-memory state.
 
 Node and Python native tools/resources/prompts; static discovery; text/JSON results;
 stdio and stateless Streamable HTTP; embedding API; bounded concurrency, queues,
-deadlines and opt-in recovery. The HTTP host has no persistent MCP session store.
+deadlines and opt-in recovery; verified JWT access tokens and per-call identity.
+The HTTP host has no persistent MCP session store.
 
-Not included: .NET/Go workers, built-in OAuth/user-context propagation, runtime
+Not included: .NET/Go workers, an OAuth authorization server, user login, automatic
+customer/tenant mapping, built-in per-tool authorization, runtime
 sandboxing, hard per-worker memory quotas, hot reload, resource templates/subscriptions,
 binary media results, output schemas, tasks, sampling or elicitation.
 
@@ -282,14 +285,14 @@ child processes it spawned or guarantee rollback of a database/API operation.
 
 Find the package and registry README at
 [**@modern-software/mcpack on npm**](https://www.npmjs.com/package/@modern-software/mcpack).
-This checkout prepares **0.9.1**; that version becomes installable after the release
+This checkout prepares **0.10.0**; that version becomes installable after the release
 workflow stages it and the maintainer approves publication. The npm badge shows
 registry state, which may lag this branch.
 
-Once 0.9.1 is approved:
+Once 0.10.0 is approved:
 
 ```sh
-npm install --save-exact @modern-software/mcpack@0.9.1
+npm install --save-exact @modern-software/mcpack@0.10.0
 npx mcpack validate ./mcpack.json
 npx mcpack serve ./mcpack.json --transport http --port 3000
 ```
@@ -299,22 +302,23 @@ interpreters/application dependencies are prerequisites, not bundled runtimes.
 The package includes compiled JS/types, the Python runner, documentation and small
 examples. The larger Support Desk lab is repository-only. Version 0.x permits API
 evolution; pin versions and review the [changelog](CHANGELOG.md) before upgrades.
+See the [v0.10.0 release notes and upgrade guide](docs/releases/v0.10.0.md).
 
 ## Roadmap
 
-The v0.9.0 scope is frozen around Node and Python. These are planned directions,
+The v0.10.0 scope includes Node/Python identity and JWT validation. These are next steps,
 not release-date commitments; follow [issues](https://github.com/ModernSoftware/mcpack/issues)
 and the [detailed roadmap](docs/roadmap.md).
 
 | Project          | Next milestones                                                                                                  |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| MCPack           | Approve v0.9.0 on npm; switch Support Desk to an exact registry pin while retaining source-built CI              |
+| MCPack           | Release v0.10.0; update consumer pins after publication while retaining source-built CI                          |
 | MCPack           | Record sustained-load, process-tree memory, restart and rolling-update evidence; prioritize reproducible defects |
 | MCPack           | Add .NET, then Go runners using the existing lifecycle/error contracts and parity tests                          |
-| MCPack           | Evaluate identity propagation and additional MCP capabilities against concrete consumer requirements             |
-| Modern MCP Forge | Complete project-level native MCPack authoring, Monaco editing, diagnostics and deliberate reload                |
-| Modern MCP Forge | Add external MCP sources and language bridges, with authentication configuration and collision-safe routing      |
-| Modern MCP Forge | Combine sources in one development endpoint; export/deploy native MCPack projects independently                  |
+| MCPack           | Extend provider interoperability and MCP capabilities against concrete consumer requirements                     |
+| Modern MCP Forge | Integrate verified identity and JWT configuration into development and native export                             |
+| Modern MCP Forge | Complete dependency remediation and improve test authoring, assertions and setup hooks                           |
+| Gas agent demo   | Map authenticated user identities to customers, preserve ownership checks and prepare the AWS walkthrough        |
 
 Forge integration work lives in
 [ModernSoftware/modern-mcp-forge](https://github.com/ModernSoftware/modern-mcp-forge).
@@ -354,4 +358,5 @@ the same application over public HTTPS on AWS.
 Read [One MCP server, two languages](docs/articles/mcpack-support-desk.md), our article
 draft about the Support Desk experiment, its architecture, approval workflow and
 benchmark evidence. The [sample](examples/support-desk/README.md) now installs
-MCPack 0.9.0 from npm by default, with local Compose and an AWS deployment runbook.
+MCPack 0.9.1 from npm by default, with local Compose and an AWS deployment runbook.
+Its 0.10.0 pin follows publication; source-built CI already exercises this checkout.

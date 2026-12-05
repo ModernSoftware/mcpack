@@ -2,8 +2,9 @@
 
 MCPack can validate signed access tokens before dispatching tools, resources or
 prompts. [Run the M2M workshop](jwt-testing.md) for a browser-free example. This is
-the validator slice planned for v0.10.0; provider acceptance and publication remain
-separate gates.
+the v0.10.0 validator; the workshop records a successful user-run Cognito M2M
+rehearsal. See the [release notes](releases/v0.10.0.md) for upgrade guidance and
+the distinction between tested provider behavior and publication status.
 
 An **agent host** obtains a token from an authorization server. The LLM never
 generates, sees or stores credentials. In client-credentials authorization the
