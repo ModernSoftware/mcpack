@@ -9,7 +9,20 @@ from pathlib import Path
 import sys
 import threading
 import traceback
-from types import SimpleNamespace
+from types import SimpleNamespace, MappingProxyType
+
+
+def immutable_principal(value):
+    # The parent validates the bounded envelope; detach/freeze it again after IPC.
+    if value is None:
+        return None
+    return MappingProxyType({**value, "scopes": tuple(value["scopes"])})
+
+
+class CallContext(SimpleNamespace):
+    @property
+    def principal(self):
+        return self._principal
 
 # Reserve the original binary streams before importing any application code.
 _protocol_out = sys.stdout.buffer
@@ -107,8 +120,9 @@ class Runner:
 
     async def call(self, message, signal):
         request_id = message["id"]
-        context = SimpleNamespace(
-            **vars(self.context), request_id=request_id, signal=signal
+        context = CallContext(
+            **vars(self.context), request_id=request_id, signal=signal,
+            _principal=immutable_principal(message.get("principal")),
         )
         try:
             handler = self.worker[message["kind"]][message["handler"]]

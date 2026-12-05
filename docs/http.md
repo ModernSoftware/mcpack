@@ -77,10 +77,12 @@ await host.close();
 
 `authorize` receives method, URL, Headers, and an AbortSignal before the body is read.
 Return false to deny (401); exceptions produce a generic 500. The callback is bounded
-by the HTTP deadline. It controls admission to the MCP endpoint; it does not inject
-identity into native handlers or implement per-tool authorization. Those need a future
-explicit request-context contract. Existing authenticated applications can still mount
-`createMcpServer(runtime)` behind their own SDK transport and middleware.
+by the HTTP deadline. It may also return `{ principal }` to propagate a bounded trusted
+identity to every native operation. Set `requirePrincipal: true` to reject identity-free
+admission. The host must verify credentials first; scopes/ownership remain application
+policy. See [trusted call identity](identity.md) for the full contract, Node/Python examples
+and compatibility. Existing authenticated applications can also mount
+`createMcpServer(runtime, { principal })` behind their own per-request middleware.
 
 ## Limits and health
 

@@ -181,3 +181,10 @@ Worker `recovery` is optional and disabled when omitted. An empty object enables
 bounded default policy. See [recovery contracts](recovery.md) for field bounds,
 backoff/reset semantics, generation and restart health fields, and call behavior.
 Initial startup remains fail-fast. Recovery reruns factories but never replays calls.
+
+## Per-invocation identity
+
+Call contexts optionally carry a bounded immutable principal supplied by trusted host
+authentication, separately from inputs and factory configuration. See
+[trusted call identity](identity.md) for field bounds, runtime/HTTP enforcement,
+Python mapping behavior and private-protocol compatibility.

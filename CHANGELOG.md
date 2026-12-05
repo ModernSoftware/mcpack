@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — trusted call identity
+
+- Carry an optional bounded immutable principal from trusted HTTP/embedded hosts through
+  runtime queues and IPC into Node/Python tool, resource and prompt call contexts.
+- Add opt-in `requirePrincipal` to reject identity-free protected operations; preserve
+  boolean service-token/local behavior without inventing user identity. JWT verification,
+  business authorization, Forge integration and customer mapping remain follow-up work.
+- Add mixed-user, legacy/modern HTTP, mutation/spoofing, queue/cancel/deadline and worker
+  recovery regressions. Identity never belongs to persistent factory state.
+- Refresh the development MCP client's transitive `cross-spawn` lock from 7.0.6 to 7.1.2,
+  addressing GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f.
+  Root dependency audit on December 5 reports zero findings after the update; this
+  does not cover separate example lockfiles or the Forge workbench.
+
 ## 0.9.1 — security patch preparation
 
 Publication remains subject to the staged npm release workflow and maintainer approval.

@@ -1,10 +1,12 @@
 import { Server, ProtocolError } from '@modelcontextprotocol/server';
 
-import type { JsonObject } from './contracts.js';
+import type { JsonObject, TrustedPrincipal } from './contracts.js';
 
 import { MCPackRuntime } from './runtime.js';
 
 import { MCPackError } from './errors.js';
+
+import { snapshotPrincipal } from './identity.js';
 
 async function invoke<T>(operation: () => Promise<T>): Promise<T> {
   try {
@@ -23,8 +25,9 @@ async function invoke<T>(operation: () => Promise<T>): Promise<T> {
 /** Transport-neutral SDK server. The caller owns runtime startup and shutdown. */
 export function createMcpServer(
   runtime: MCPackRuntime,
-  options: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal; principal?: TrustedPrincipal } = {},
 ): Server {
+  const principal = snapshotPrincipal(options.principal);
   const callSignal = (signal: AbortSignal) =>
     options.signal ? AbortSignal.any([signal, options.signal]) : signal;
 
@@ -80,13 +83,18 @@ export function createMcpServer(
         request.params.name,
         (request.params.arguments ?? {}) as JsonObject,
         callSignal(context.mcpReq.signal),
+        principal,
       )),
     })),
   );
 
   server.setRequestHandler('resources/read', (request, context) =>
     invoke(async () => ({
-      ...(await runtime.readResource(request.params.uri, callSignal(context.mcpReq.signal))),
+      ...(await runtime.readResource(
+        request.params.uri,
+        callSignal(context.mcpReq.signal),
+        principal,
+      )),
     })),
   );
 
@@ -96,6 +104,7 @@ export function createMcpServer(
         request.params.name,
         request.params.arguments,
         callSignal(context.mcpReq.signal),
+        principal,
       )),
     })),
   );

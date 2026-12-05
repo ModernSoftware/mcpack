@@ -3,6 +3,14 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 
 export type JsonObject = { [key: string]: Json };
 
+/** Verified by the embedding host, never by handler arguments or MCP metadata. */
+export interface TrustedPrincipal {
+  readonly issuer: string;
+  readonly subject: string;
+  readonly clientId?: string;
+  readonly scopes: readonly string[];
+}
+
 export interface TextContent {
   type: 'text';
   text: string;
@@ -33,6 +41,7 @@ export interface WorkerContext {
 export interface CallContext extends WorkerContext {
   readonly requestId: string;
   readonly signal: AbortSignal;
+  readonly principal?: TrustedPrincipal;
 }
 
 export type Handler<Input, Output> = (

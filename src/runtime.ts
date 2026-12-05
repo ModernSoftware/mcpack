@@ -1,4 +1,10 @@
-import type { JsonObject, ToolResult, ResourceResult, PromptResult } from './contracts.js';
+import type {
+  JsonObject,
+  ToolResult,
+  ResourceResult,
+  PromptResult,
+  TrustedPrincipal,
+} from './contracts.js';
 
 import { loadProject, validator, type LoadedProject } from './manifest.js';
 
@@ -7,6 +13,8 @@ import type { Diagnostic } from './process-worker.js';
 import { WorkerSupervisor } from './worker-supervisor.js';
 
 import { MCPackError } from './errors.js';
+
+import { snapshotPrincipal } from './identity.js';
 
 import { toolResult, resourceResult, promptResult } from './wire.js';
 
@@ -18,6 +26,7 @@ import {
 
 export interface RuntimeOptions extends ToolInputLimits {
   diagnostic?: Diagnostic;
+  requirePrincipal?: boolean;
 }
 
 export class MCPackRuntime {
@@ -30,6 +39,7 @@ export class MCPackRuntime {
     readonly project: LoadedProject,
     diagnostic: Diagnostic,
     private readonly inputLimits: Required<ToolInputLimits>,
+    private readonly requirePrincipal: boolean,
   ) {
     for (const [id, definition] of Object.entries(project.manifest.workers)) {
       this.workers.set(id, new WorkerSupervisor(id, definition, project, diagnostic));
@@ -38,10 +48,14 @@ export class MCPackRuntime {
 
   static async load(path: string, options: RuntimeOptions = {}): Promise<MCPackRuntime> {
     const inputLimits = resolveToolInputLimits(options);
+    if (options.requirePrincipal !== undefined && typeof options.requirePrincipal !== 'boolean') {
+      throw new TypeError('requirePrincipal must be a boolean');
+    }
     return new MCPackRuntime(
       await loadProject(path),
       options.diagnostic ?? (() => {}),
       inputLimits,
+      options.requirePrincipal ?? false,
     );
   }
 
@@ -108,7 +122,13 @@ export class MCPackRuntime {
     return this.workers.get(id)!;
   }
 
-  async callTool(name: string, args: JsonObject = {}, signal?: AbortSignal): Promise<ToolResult> {
+  async callTool(
+    name: string,
+    args: JsonObject = {},
+    signal?: AbortSignal,
+    principal?: TrustedPrincipal,
+  ): Promise<ToolResult> {
+    const trusted = snapshotPrincipal(principal, this.requirePrincipal);
     const tool = this.project.manifest.tools.find((item) => item.name === name);
 
     if (!tool) {
@@ -122,7 +142,7 @@ export class MCPackRuntime {
     }
 
     const result = toolResult.safeParse(
-      await this.worker(tool.worker).call('tools', tool.handler, args, signal),
+      await this.worker(tool.worker).call('tools', tool.handler, args, signal, trusted),
     );
 
     if (!result.success) {
@@ -132,7 +152,12 @@ export class MCPackRuntime {
     return result.data;
   }
 
-  async readResource(uri: string, signal?: AbortSignal): Promise<ResourceResult> {
+  async readResource(
+    uri: string,
+    signal?: AbortSignal,
+    principal?: TrustedPrincipal,
+  ): Promise<ResourceResult> {
+    const trusted = snapshotPrincipal(principal, this.requirePrincipal);
     const resource = this.project.manifest.resources.find((item) => item.uri === uri);
 
     if (!resource) {
@@ -147,6 +172,7 @@ export class MCPackRuntime {
           uri,
         },
         signal,
+        trusted,
       ),
     );
 
@@ -161,7 +187,9 @@ export class MCPackRuntime {
     name: string,
     args: Record<string, string> = {},
     signal?: AbortSignal,
+    principal?: TrustedPrincipal,
   ): Promise<PromptResult> {
+    const trusted = snapshotPrincipal(principal, this.requirePrincipal);
     const prompt = this.project.manifest.prompts.find((item) => item.name === name);
 
     if (!prompt) {
@@ -179,7 +207,7 @@ export class MCPackRuntime {
     }
 
     const result = promptResult.safeParse(
-      await this.worker(prompt.worker).call('prompts', prompt.handler, args, signal),
+      await this.worker(prompt.worker).call('prompts', prompt.handler, args, signal, trusted),
     );
 
     if (!result.success) {

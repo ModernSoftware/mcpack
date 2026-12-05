@@ -6,7 +6,7 @@ import { launchWorker, type WorkerProcess } from './worker-process.js';
 
 import { randomUUID } from 'node:crypto';
 
-import type { JsonObject, Operation } from './contracts.js';
+import type { JsonObject, Operation, TrustedPrincipal } from './contracts.js';
 
 import type { LoadedProject, WorkerDefinition } from './manifest.js';
 
@@ -19,6 +19,7 @@ interface Pending {
   kind: Operation;
   handler: string;
   input: JsonObject;
+  principal?: TrustedPrincipal;
   resolve(value: unknown): void;
   reject(error: MCPackError): void;
   cleanup(): void;
@@ -152,6 +153,7 @@ export class ProcessWorker {
     handler: string,
     input: JsonObject,
     signal?: AbortSignal,
+    principal?: TrustedPrincipal,
   ): Promise<unknown> {
     if (this.state !== 'ready') {
       return Promise.reject(
@@ -185,6 +187,7 @@ export class ProcessWorker {
         kind,
         handler,
         input,
+        principal,
         resolve,
         reject,
         cleanup: () => {
@@ -221,6 +224,7 @@ export class ProcessWorker {
           kind: pending.kind,
           handler: pending.handler,
           input: pending.input,
+          principal: pending.principal,
         });
       }
     }
