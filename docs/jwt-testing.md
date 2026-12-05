@@ -107,7 +107,8 @@ MCPack (or wait for its key refresh cooldown), because the ephemeral signing key
 
 ## 5. Optional real Cognito M2M rehearsal
 
-This is the next manual provider acceptance gate, not an already completed test.
+This section reproduces the real-provider rehearsal recorded below; run it against
+your own disposable pool when checking your environment or a new release.
 There is no browser login for the consuming agent. You use the AWS console once to
 provision its credentials. **Cognito M2M token requests are billed and have no free
 tier**; check [current pricing](https://aws.amazon.com/cognito/pricing/) before creating
@@ -175,6 +176,39 @@ The `cognito-idp` issuer URL is not the domain to which `/oauth2/token` is appen
 The M2M app client must have a secret, the `client_credentials` OAuth grant enabled,
 and `http://localhost:5180/mcp/invoke` in its allowed custom scopes. Creating the
 resource server alone does not grant that scope to the app client.
+
+### Allow the scope on the app client
+
+The resource server's scope name must be `invoke`. Its description is free text;
+putting the full scope URL in the description does not associate it with a client.
+
+1. Open **Applications → App clients → your M2M client → Login pages**.
+2. Choose **Edit** on the managed login/OAuth configuration. Despite the tab's name,
+   these settings also apply to this browser-free token request.
+3. Under **OAuth 2.0 grant types**, enable **Client credentials** only.
+4. Under **Custom scopes**, select `http://localhost:5180/mcp/invoke` and save.
+
+The **Edit app client information → Authentication flows** checkboxes such as
+`ALLOW_REFRESH_TOKEN_AUTH` are a separate setting. They do not prove that the
+hosted-domain client-credentials grant and custom scope are enabled. Do not enable
+password or SRP sign-in to troubleshoot this M2M exercise.
+
+If you already have an authenticated AWS CLI, this read-only command displays only
+the relevant settings, excluding the client secret. Replace the two placeholders:
+
+```sh
+aws cognito-idp describe-user-pool-client \
+  --region us-east-1 \
+  --user-pool-id REPLACE_POOL_ID \
+  --client-id REPLACE_CLIENT_ID \
+  --query 'UserPoolClient.{OAuthEnabled:AllowedOAuthFlowsUserPoolClient,Grants:AllowedOAuthFlows,Scopes:AllowedOAuthScopes}' \
+  --output json
+```
+
+Expect `OAuthEnabled: true`, `Grants` containing `client_credentials`, and `Scopes`
+containing the exact scope above. The wizard-created default M2M scope alone is
+insufficient. See AWS's [custom-scope setup](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html)
+and [token endpoint requirements](https://docs.aws.amazon.com/cognito/latest/developerguide/token-endpoint.html).
 
 For reference, custom domains additionally require an ACM certificate in us-east-1,
 a resolvable parent-domain A record, and routing DNS pointing at the assigned
@@ -260,11 +294,56 @@ client ID from the MCP config (or replace the required scope with a different sc
 under the same resource), restart MCPack and rerun; it must fail. Restore the correct
 configuration and confirm it succeeds. A second app client uses its own env file.
 
+### Diagnose a live-probe failure safely
+
+The same probe command prints a safe diagnostic on failure. For example:
+
+```text
+Diagnóstico seguro: {"stage":"mcp_connect","token":{"code":"invalid_scope","httpStatus":400},"mcp":{"code":"not_requested"}}
+```
+
+Here Cognito rejected token acquisition; MCPack was not called. If `token.code`
+is `obtained` and `mcp.httpStatus` is 401, acquisition succeeded and MCP rejected
+the request. Starting MCPack successfully only validates local configuration; it
+does not prove that a token can be issued or verified.
+
+| Diagnostic                                                    | Next check                                                                                                                                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `configuration` / `configuration_error`                       | Required environment variables, valid endpoint URLs, and the selected env file. Existing shell variables override Node's `--env-file` values.                                              |
+| Token `invalid_scope` or `invalid_grant`                      | Exact resource identifier/scope and the app client's allowed custom scopes. Cognito can report scope permission failures as `invalid_grant`; these are checks, not a definitive diagnosis. |
+| Token `invalid_client`                                        | App client ID and its current secret, copied locally from the same pool.                                                                                                                   |
+| Token `unauthorized_client` / `unsupported_grant_type`        | Client-credentials OAuth grant enabled for the confidential app client.                                                                                                                    |
+| Token `ENOTFOUND`, `timeout`, or another network code         | Copied Cognito domain, DNS/network/TLS reachability. Do not disable TLS verification.                                                                                                      |
+| Token `http_error` / `invalid_response`                       | HTTP status and endpoint path (`/oauth2/token`); unexpected bodies are deliberately omitted.                                                                                               |
+| MCP 401 after `obtained`                                      | Running server/config, issuer, allowed client ID, profile, signing keys and local clock.                                                                                                   |
+| MCP 403 after `obtained`                                      | Server `requiredScopes` versus the scopes requested and allowed on the app client.                                                                                                         |
+| MCP 503 after `obtained`                                      | MCPack's connectivity to the configured JWKS endpoint.                                                                                                                                     |
+| MCP network error                                             | Local server running and the matching `localhost` URL/port.                                                                                                                                |
+| `tool_*_identity`, `resource_*_identity`, `prompt_*_identity` | Returned identity did not match the probe's expectation, or its result was malformed; check issuer/client/scope configuration and the identity-lab pack.                                   |
+
+The report contains fixed stage names, HTTP statuses, allowlisted OAuth/network
+codes and acquisition status only. It omits response bodies, error descriptions,
+headers, tokens, credentials and assertion details. Share this diagnostic line and
+the filtered CLI result above if needed; do not paste an unfiltered token response.
+
 Record the commit SHA, command summaries, region, expected machine subject and PASS/
 FAIL outcomes. Do not share client secrets, Authorization headers, JWTs or env files.
 Keep real-provider results separate from local cryptographic tests. No paid LLM is
 involved. After testing, stop MCPack, delete the disposable app clients, domain,
 resource server and user pool, and remove local credential files.
+
+### Provider rehearsal record — 2026-12-05
+
+Diego reported a successful live Cognito run in us-east-1 from Windows Git Bash on
+`feat/jwt-access-validation`, using the command above. The probe verified machine
+identity in both Node and Python tools, resources and prompts and printed PASS.
+The initial failure was resolved by enabling the already-created `invoke` custom
+scope on the app client's **Login pages** configuration.
+
+This is a user-run acceptance result; the exact local commit SHA was not supplied.
+No credentials or tokens are retained here. It does not claim a live token-expiry,
+second-Cognito-client isolation, Google/Okta, or gas-customer delegation test.
+Renewal and two-machine isolation are covered separately by the synthetic lab.
 
 ## 6. Return to the gas demo
 
