@@ -22,6 +22,13 @@ import type { TrustedPrincipal } from './contracts.js';
 
 import { snapshotPrincipal } from './identity.js';
 
+import {
+  createJwtAuthorizer,
+  JwtAuthorizationError,
+  parseJwtOptions,
+  type JwtAuthorizationOptions,
+} from './jwt.js';
+
 export interface HttpAuthorizationContext {
   readonly method: string;
   readonly url: URL;
@@ -41,6 +48,7 @@ export interface HttpOptions {
   requestTimeoutMs?: number;
   shutdownGraceMs?: number;
   requirePrincipal?: boolean;
+  jwt?: JwtAuthorizationOptions;
   authorize?: (
     request: HttpAuthorizationContext,
   ) => HttpAuthorizationResult | Promise<HttpAuthorizationResult>;
@@ -159,9 +167,22 @@ async function body(request: IncomingMessage, limit: number): Promise<Buffer> {
 
 /** Owns one shared native runtime and one stateless HTTP listener. */
 export async function serveHttp(filename: string, options: HttpOptions = {}) {
-  const { authorize, diagnostic, ...input } = options;
+  const { authorize: customAuthorize, jwt: jwtInput, diagnostic, ...input } = options;
+  const jwt = jwtInput === undefined ? undefined : parseJwtOptions(jwtInput);
+  if (jwt && (customAuthorize || input.requirePrincipal === false)) {
+    throw new Error('JWT mode cannot combine custom authorization or disable requirePrincipal');
+  }
+  const authorize = jwt ? createJwtAuthorizer(jwt) : customAuthorize;
+  const resourceUrl = jwt ? new URL(jwt.resource) : undefined;
+  const metadataPath = resourceUrl
+    ? `/.well-known/oauth-protected-resource${resourceUrl.pathname === '/' ? '' : resourceUrl.pathname}`
+    : undefined;
+  const metadataUrl = resourceUrl ? new URL(metadataPath!, resourceUrl).href : undefined;
+  const challenge = jwt
+    ? `Bearer resource_metadata="${metadataUrl}", scope="${jwt.requiredScopes.join(' ')}"`
+    : 'Bearer realm="mcpack"';
 
-  const settings = settingsSchema.parse(input);
+  const settings = settingsSchema.parse({ ...input, ...(jwt ? { requirePrincipal: true } : {}) });
 
   if (settings.requirePrincipal && !authorize) {
     throw new Error('requirePrincipal requires an authorize callback');
@@ -315,6 +336,26 @@ export async function serveHttp(filename: string, options: HttpOptions = {}) {
           throw new HttpRejection(400, 'Invalid request target');
         }
 
+        if (
+          jwt &&
+          request.method === 'GET' &&
+          [metadataPath, '/.well-known/oauth-protected-resource'].includes(url.pathname)
+        ) {
+          response.writeHead(200, {
+            'content-type': 'application/json',
+            'cache-control': 'no-store',
+          });
+          response.end(
+            JSON.stringify({
+              resource: jwt.resource,
+              authorization_servers: [jwt.issuer],
+              scopes_supported: jwt.requiredScopes,
+              bearer_methods_supported: ['header'],
+            }),
+          );
+          return;
+        }
+
         if (request.method === 'GET' && ['/healthz', '/readyz'].includes(url.pathname)) {
           const ready = runtime.health().ready;
 
@@ -389,7 +430,7 @@ export async function serveHttp(filename: string, options: HttpOptions = {}) {
           }
 
           if (!allowed || (settings.requirePrincipal && !principal)) {
-            response.setHeader('WWW-Authenticate', 'Bearer realm="mcpack"');
+            response.setHeader('WWW-Authenticate', challenge);
 
             throw new HttpRejection(401, 'Unauthorized');
           }
@@ -438,6 +479,20 @@ export async function serveHttp(filename: string, options: HttpOptions = {}) {
         } else response.end();
       })()
         .catch((error) => {
+          if (error instanceof JwtAuthorizationError && !response.headersSent) {
+            if (error.code === 'temporarily_unavailable') {
+              response.setHeader('Retry-After', '3');
+              reply(response, 503, 'Authentication service unavailable');
+            } else {
+              response.setHeader('WWW-Authenticate', `${challenge}, error="${error.code}"`);
+              reply(
+                response,
+                error.code === 'insufficient_scope' ? 403 : 401,
+                error.code === 'insufficient_scope' ? 'Insufficient scope' : 'Unauthorized',
+              );
+            }
+            return;
+          }
           reply(
             response,
             error instanceof HttpRejection ? error.status : 500,

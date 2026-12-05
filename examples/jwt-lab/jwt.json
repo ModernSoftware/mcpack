@@ -1,0 +1,9 @@
+{
+  "profile": "cognito-m2m",
+  "issuer": "http://localhost:5181/issuer",
+  "jwksUri": "http://localhost:5181/issuer/.well-known/jwks.json",
+  "resource": "http://localhost:5180/mcp",
+  "clientIds": ["agent-a", "agent-b"],
+  "requiredScopes": ["http://localhost:5180/mcp/invoke"],
+  "allowInsecureLoopback": true
+}

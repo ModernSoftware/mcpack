@@ -34,6 +34,10 @@ project-level integration remains on the roadmap.
 [**npm package**](https://www.npmjs.com/package/@modern-software/mcpack) ·
 [**Changelog**](CHANGELOG.md) · [**Benchmarks**](docs/performance.md)
 
+For the upcoming v0.10.0 authentication work, see [JWT validation](docs/jwt.md) and
+the [machine-to-machine testing workshop](docs/jwt-testing.md). An agent host can obtain
+signed tokens with client credentials, without a browser or exposing secrets to the LLM.
+
 ## Write handlers. Keep your runtime. Serve MCP.
 
 | Capability           | What you get                                                         |

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
 
+import { readFile } from 'node:fs/promises';
+
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 
 import { loadProject } from './manifest.js';
@@ -17,6 +19,7 @@ const usage = `Usage:
   HTTP options:
     --host 127.0.0.1 --port 3000
     --token-env MCPACK_HTTP_TOKEN
+    --jwt-config <file.json>      JWT/JWKS configuration; exclusive with --token-env
     --allow-host <hostname>       Repeat for each allowed Host (no port)
     --allow-origin <origin>       Repeat for each browser origin
     --max-body-bytes 1048576 --max-in-flight 128
@@ -43,6 +46,7 @@ async function main(): Promise<void> {
       'token-env': {
         type: 'string',
       },
+      'jwt-config': { type: 'string' },
       'allow-host': {
         type: 'string',
         multiple: true,
@@ -105,6 +109,18 @@ async function main(): Promise<void> {
 
   if (transport === 'http') {
     const tokenName = values['token-env'];
+    if (values['jwt-config'] && tokenName)
+      throw new Error('Use either --jwt-config or --token-env');
+    let jwt;
+    if (values['jwt-config']) {
+      try {
+        const text = await readFile(values['jwt-config'], 'utf8');
+        if (Buffer.byteLength(text) > 65536) throw new Error();
+        jwt = JSON.parse(text);
+      } catch {
+        throw new Error('Cannot read JWT configuration JSON');
+      }
+    }
 
     const token = tokenName ? process.env[tokenName] : undefined;
 
@@ -126,6 +142,7 @@ async function main(): Promise<void> {
       requestTimeoutMs: number(values['request-timeout-ms']),
       shutdownGraceMs: number(values['shutdown-grace-ms']),
       authorize: token ? bearerToken(token) : undefined,
+      jwt,
       diagnostic,
     });
 

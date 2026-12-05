@@ -29,6 +29,7 @@ if (!npmCli) {
 let client;
 
 let httpHost;
+let issuer;
 
 try {
   const packed = await exec(
@@ -173,11 +174,54 @@ try {
     arguments: { summary: '9' },
   });
 
-  console.log('PASS: installed tarball serves Node/Python over stdio and authenticated HTTP');
+  await client.close();
+  client = undefined;
+  await httpHost.close();
+  httpHost = undefined;
+
+  const { startLabIssuer } = await import(
+    pathToFileURL(join(installed, 'examples/jwt-lab/issuer.mjs')).href
+  );
+  const { createClientCredentialsFetch } = await import(
+    pathToFileURL(join(installed, 'examples/jwt-lab/client-credentials.mjs')).href
+  );
+  issuer = await startLabIssuer({ port: 0 });
+  httpHost = await serveHttp(join(installed, 'examples/identity-lab/mcpack.json'), {
+    port: 0,
+    jwt: {
+      profile: 'cognito-m2m',
+      issuer: issuer.issuer,
+      jwksUri: `${issuer.issuer}/.well-known/jwks.json`,
+      resource: 'http://localhost:5180/mcp',
+      clientIds: ['agent-a'],
+      requiredScopes: [issuer.scope],
+      allowInsecureLoopback: true,
+    },
+  });
+  const authentication = createClientCredentialsFetch({
+    tokenUrl: issuer.tokenUrl,
+    mcpUrl: httpHost.url,
+    clientId: 'agent-a',
+    clientSecret: 'lab-a-only',
+    scope: issuer.scope,
+    allowInsecureLoopback: true,
+  });
+  client = new Client({ name: 'package-jwt', version: '1' });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(httpHost.url), { fetch: authentication.fetch }),
+  );
+  for (const runtime of ['node', 'python']) {
+    const result = await client.callTool({ name: `whoami_${runtime}`, arguments: {} });
+    assert.equal(result.structuredContent.principal.subject, 'agent-a');
+  }
+  console.log(
+    'PASS: installed tarball serves Node/Python over stdio, service-token HTTP and signed M2M JWT HTTP',
+  );
 } finally {
   await client?.close();
 
   await httpHost?.close();
+  await issuer?.close();
 
   await rm(root, {
     recursive: true,
