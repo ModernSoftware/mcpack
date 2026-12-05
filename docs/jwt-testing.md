@@ -120,11 +120,92 @@ Use a disposable user pool in your chosen region (for example us-east-1):
 2. Create a confidential M2M app client with a generated secret, enable only the
    `client_credentials` OAuth grant and allow that custom scope. No human users,
    redirect URLs, Google configuration or `openid`/`profile` scopes are required.
-3. Add a user-pool domain so `/oauth2/token` is available. Record the user-pool issuer
+3. Add an **Amazon Cognito prefix domain**, not a custom domain, so `/oauth2/token`
+   is available. No ACM certificate or DNS-zone change is required. Record the user-pool issuer
    (`https://cognito-idp.<region>.amazonaws.com/<pool-id>`) separately from the domain's
    token endpoint (`https://<domain>/oauth2/token`). They are different URLs.
 4. Optionally create a second M2M app client to repeat isolation checks with another
    machine identity. Configure only clients intended for this MCP resource.
+
+### Create the AWS-provided domain
+
+Use your existing lab pool; there is no need to recreate it:
+
+1. Open the pool in the same AWS region where you created the M2M app client.
+2. Navigate to **Branding → Domain**.
+3. Under **Actions**, choose **Create Cognito domain** (also described as
+   **Create Amazon Cognito domain**). The custom-domain choice asks for an ACM
+   certificate and is unnecessary here.
+4. Enter an available prefix such as `mcpack-diego-lab-12345`. Enter only the prefix,
+   without `https://`, dots or `/oauth2/token`. Choose an available branding version;
+   its interactive page styling is not used by this M2M grant. Create the domain.
+5. Copy its full URL from the console. If the pool already has an Amazon Cognito
+   domain, use that existing URL instead of replacing it.
+
+For a pool in us-east-1, the token URL will have this form:
+
+```text
+https://mcpack-diego-lab-12345.auth.us-east-1.amazoncognito.com/oauth2/token
+```
+
+The prefix above is an example, not an endpoint already provisioned for this workshop.
+The prefix domain can take about a minute to become available. It serves the OAuth
+token endpoint even though this exercise does not use a login page.
+
+If you prefer an already-configured AWS CLI, the equivalent creation command is
+below. Replace the region, pool ID and prefix with your own lab values. This creates
+the prefix domain in your account; do not run it when a suitable prefix domain exists.
+
+```sh
+aws cognito-idp create-user-pool-domain \
+  --region us-east-1 \
+  --user-pool-id REPLACE_POOL_ID \
+  --domain REPLACE_UNIQUE_PREFIX
+```
+
+Keep these three values distinct:
+
+| Purpose                                | URL form (us-east-1 example)                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------------- |
+| Issuer (`issuer`, `MCPACK_ISSUER`)     | `https://cognito-idp.us-east-1.amazonaws.com/REPLACE_POOL_ID`                       |
+| Signing keys (`jwksUri`)               | `https://cognito-idp.us-east-1.amazonaws.com/REPLACE_POOL_ID/.well-known/jwks.json` |
+| Token acquisition (`MCPACK_TOKEN_URL`) | `https://REPLACE_PREFIX.auth.us-east-1.amazoncognito.com/oauth2/token`              |
+
+The `cognito-idp` issuer URL is not the domain to which `/oauth2/token` is appended.
+The M2M app client must have a secret, the `client_credentials` OAuth grant enabled,
+and `http://localhost:5180/mcp/invoke` in its allowed custom scopes. Creating the
+resource server alone does not grant that scope to the app client.
+
+For reference, custom domains additionally require an ACM certificate in us-east-1,
+a resolvable parent-domain A record, and routing DNS pointing at the assigned
+CloudFront distribution. Certificate-validation CNAME records serve a separate
+purpose. None of those steps is required for an Amazon Cognito prefix domain.
+Do not change an existing production DNS zone for this local experiment.
+
+See AWS's [prefix-domain instructions](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-assign-domain-prefix.html),
+[domain API](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_CreateUserPoolDomain.html),
+and [custom-domain prerequisites](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-add-custom-domain.html).
+
+### What about the console's MCP auth section?
+
+It configures authorization-server features for registering external OAuth/MCP clients:
+
+- **Dynamic client registration (DCR)** allows clients to register at runtime, under
+  the pool's registration, grant and scope policies. It can include client-credentials
+  clients when configured accordingly.
+- **Client ID metadata documents (CIMD)** let public clients identify their registration
+  with a hosted metadata URL. Cognito CIMD does not support `client_credentials`.
+
+Leave these settings unchanged for this exercise: the M2M app client has already
+been registered explicitly. They complement MCPack's resource-server validation and
+per-call identity propagation. They do not remove the need to validate inbound
+tokens, enforce scopes or check application ownership. Future interoperability tests
+can cover registration/discovery; this workshop does not claim DCR/CIMD acceptance.
+
+Sources: [Cognito DCR](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-dynamic-client-registration.html)
+and [Cognito CIMD](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-client-id-metadata.html).
+
+### Configure and run the live probe
 
 Create the ignored directory with `mkdir -p .jwt-lab`. Save `.jwt-lab/cognito.json`
 with your public issuer/client settings:
