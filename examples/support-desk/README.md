@@ -4,7 +4,7 @@ Investigate an order, find its invoice and policy, open a claim, and submit a
 **simulated** refund. One MCP endpoint serves persistent Node and Python workers.
 The same application runs locally or on AWS. No real customers or payments.
 
-The default application image installs **`@modern-software/mcpack@0.9.0` from npm**
+The default application image installs **`@modern-software/mcpack@0.9.1` from npm**
 with the committed application lockfile. It builds your tools and dependencies into
 an image without compiling MCPack. Compose and the AWS runbook use the same
 `examples/support-desk/Dockerfile`; its build context contains only this sample.

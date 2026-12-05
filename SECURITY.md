@@ -2,6 +2,9 @@
 
 MCPack executes trusted handler code. It is not a sandbox or an OAuth authorization
 server. Read the README security boundaries and docs/http.md before exposing a service.
+Version 0.10.0 adds JWT resource-server validation and trusted per-call identity;
+see [JWT policy](docs/jwt.md). Application ownership and per-tool permission checks
+remain the handler/host's responsibility. A machine principal is not a customer login.
 Use TLS at ingress, endpoint authentication, explicit network policy, secret management,
 non-root containers and deployment CPU/memory/process limits as appropriate.
 
@@ -16,7 +19,7 @@ reproduction, impact and relevant configuration in the private report.
 ## Maintenance expectations
 
 Run `npm ci` followed by `npm run audit:dependencies` before approving a release.
-The Dependency security workflow audits the root npm lockfile on pull requests,
+The Dependency security workflow audits the root and Support Desk npm lockfiles on pull requests,
 main pushes and weekly; high/critical findings fail the check. Low/moderate
 findings remain in its downloadable JSON report. Registry/audit failures also
 fail the check; do not replace them with a passing empty report. npm staging and
@@ -25,10 +28,10 @@ the `Dependency audit` check as required in branch protection.
 
 This does not scan OS/container packages, Python applications, secrets, unknown
 vulnerabilities or arbitrary handler dependencies. Audit those separately. The
-Support Desk app has its own lockfile: run
-`npm audit --prefix examples/support-desk/app --audit-level=high`. Its 0.9.0 pin
-must move to the published 0.9.1 patch before deployment; the source-built CI
-variant exercises this checkout instead. Do not invent a lockfile integrity for
+Support Desk app has its own audited lockfile; to repeat that check locally, run
+`npm audit --prefix examples/support-desk/app --audit-level=high`. Its registry pin
+is the published 0.9.1 security patch until 0.10.0 is approved; the source-built CI
+variant exercises this checkout. Do not invent a lockfile integrity for
 an unpublished package. Dependabot proposes npm, sample Python and Actions updates;
 review them and retain the functional/package/deployment checks.
 

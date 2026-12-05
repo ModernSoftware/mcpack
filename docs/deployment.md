@@ -1,8 +1,10 @@
 # Deployment candidate: trusted Node/Python tools
 
 This reference targets trusted handler code and one service identity. It is a release
-candidate workflow, not a production certification. Per-user/tenant identity, per-tool
-authorization and full MCP OAuth resource-server behavior are outside this scope.
+candidate workflow, not a production certification. The reference image uses the
+service-token mode. Version 0.10.0 also supports [JWT validation and per-call identity](jwt.md);
+configure that host mode explicitly when deploying it. Customer/tenant mapping and
+per-tool authorization remain application responsibilities.
 
 ## Build and run the reference image
 
@@ -98,7 +100,7 @@ spawned descendants are not individually supervised. Kubernetes deployments shou
 use normal container/process isolation and an appropriate init/reaping policy if
 application tools spawn subprocesses.
 
-## Required evidence before 0.9.0
+## Required deployment evidence
 
 The container CI builds the candidate and checks non-root/read-only operation,
 authentication, mixed-language capabilities, Python worker death/recovery, missing
@@ -108,5 +110,5 @@ image. Run locally with `node test/container-smoke.mjs mcpack:candidate` after n
 The AWS experiment remains issue #14. Validate real DB/S3/API permissions and failure
 modes, ingress/TLS/probes, ambiguous writes and application idempotency, restart budget
 exhaustion, rollout/shutdown, aggregate process memory, sustained load and downstream
-throttling. Record the image/package versions, workload and observed limits. Publish
-0.9.0 only after resolving demonstrated blockers, then pin the sample to that release.
+throttling. Record the image/package versions, workload and observed limits. Resolve
+demonstrated blockers before deployment and pin the sample to the reviewed release.

@@ -22,10 +22,15 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Audit all dependencies; block high and critical findings
         run: npm audit --json --audit-level=high > dependency-audit.json
+      - name: Audit Support Desk registry dependencies
+        if: always()
+        run: npm audit --prefix examples/support-desk/app --json --audit-level=high > support-desk-dependency-audit.json
       - name: Retain full report, including lower-severity findings
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: dependency-audit
-          path: dependency-audit.json
+          path: |
+            dependency-audit.json
+            support-desk-dependency-audit.json
           retention-days: 14

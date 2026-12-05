@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased — v0.10.0 identity and JWT validation
+## 0.10.0 — trusted identity and JWT validation
+
+Release preparation: publication follows the staged npm workflow and maintainer approval.
 
 - Validate signed access tokens with JOSE, configured issuer/JWKS, strict algorithm,
   time, audience/client and scope checks before native dispatch. Explicit Cognito M2M
@@ -9,7 +11,12 @@
   resource metadata and safe 401/403/503 responses. Existing boolean/local auth remains.
 - Add bounded JWKS fetch/cache/rotation behavior, signed-token adversarial tests and a
   browser-free client-credentials lab with automatic renewal and no write replay.
-  Document a manual Cognito rehearsal; no live AWS provider acceptance is claimed yet.
+  Include a successful user-run Cognito M2M rehearsal through Node/Python tools,
+  resources and prompts, recorded on December 5, 2026. Live renewal and other IdPs
+  remain separate from the synthetic lab's renewal and isolation checks.
+- Add safe probe diagnostics that distinguish token acquisition, MCP HTTP rejection
+  and identity mismatch without printing tokens, secrets or provider error bodies.
+  Document the Cognito app-client scope assignment under Login pages.
 
 - Carry an optional bounded immutable principal from trusted HTTP/embedded hosts through
   runtime queues and IPC into Node/Python tool, resource and prompt call contexts.
@@ -22,10 +29,11 @@
   addressing GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f.
   Root dependency audit on December 5 reports zero findings after the update; this
   does not cover separate example lockfiles or the Forge workbench.
+- Update the separate Support Desk registry example from MCPack 0.9.0 to the
+  published 0.9.1 security patch and include its lockfile in the dependency-security
+  workflow. Its move to 0.10.0 follows registry approval.
 
-## 0.9.1 — security patch preparation
-
-Publication remains subject to the staged npm release workflow and maintainer approval.
+## 0.9.1 — security patch
 
 - Update the MCP client/server SDK to 2.3.0 and raise AJV/Zod minimums; refresh the
   runtime lockfile to patched dependencies.
@@ -39,10 +47,6 @@ Publication remains subject to the staged npm release workflow and maintainer ap
 - Audit runtime dependencies on PRs, main pushes, weekly, and before npm staging;
   high/critical advisories and audit-service failures block the check. Keep full
   reports for review and propose dependency updates with Dependabot.
-
-The Support Desk registry example still consumes 0.9.0 until this patch is
-published. Update its pin/lock and rerun its deployment checks before using it
-as a patched production deployment.
 
 ## 0.9.0
 
