@@ -29,7 +29,7 @@ jobs:
           node -p "require('./package.json').version" > .release/VERSION
       - name: Record package digest
         run: sha256sum .release/*.tgz > .release/SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mcpack-release-candidate
           path: .release/
