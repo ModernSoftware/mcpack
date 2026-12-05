@@ -1,6 +1,8 @@
 /** Private worker protocol. Explicitly versioned; not the public MCP protocol. */
 import { z } from 'zod';
 
+import { principalSchema } from './identity.js';
+
 const text = z
   .object({
     type: z.literal('text'),
@@ -68,6 +70,7 @@ export const parentMessage = z.discriminatedUnion('type', [
     kind: z.enum(['tools', 'resources', 'prompts']),
     handler: z.string(),
     input: z.record(z.string(), z.json()),
+    principal: principalSchema.optional(),
   }),
   z.object({
     v: z.literal(1),

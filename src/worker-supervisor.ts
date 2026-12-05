@@ -2,7 +2,7 @@ import { ProcessWorker, type Diagnostic } from './process-worker.js';
 
 import { MCPackError, type ErrorCode } from './errors.js';
 
-import type { JsonObject, Operation } from './contracts.js';
+import type { JsonObject, Operation, TrustedPrincipal } from './contracts.js';
 
 import type { LoadedProject, WorkerDefinition } from './manifest.js';
 
@@ -201,6 +201,7 @@ export class WorkerSupervisor {
     handler: string,
     input: JsonObject,
     signal?: AbortSignal,
+    principal?: TrustedPrincipal,
   ): Promise<unknown> {
     if (this.state !== 'ready') {
       return Promise.reject(
@@ -208,7 +209,7 @@ export class WorkerSupervisor {
       );
     }
 
-    return this.worker!.call(kind, handler, input, signal);
+    return this.worker!.call(kind, handler, input, signal, principal);
   }
 
   snapshot() {

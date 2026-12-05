@@ -1,6 +1,7 @@
 export type {
   Json,
   JsonObject,
+  TrustedPrincipal,
   TextContent,
   ToolResult,
   ResourceResult,
@@ -30,4 +31,4 @@ export { createMcpServer } from './server.js';
 
 export { serveHttp, bearerToken } from './http.js';
 
-export type { HttpOptions, HttpAuthorizationContext } from './http.js';
+export type { HttpOptions, HttpAuthorizationContext, HttpAuthorizationResult } from './http.js';

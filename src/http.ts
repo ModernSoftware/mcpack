@@ -1,5 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { Readable } from 'node:stream';
@@ -15,6 +17,10 @@ import { MCPackRuntime } from './runtime.js';
 import { createMcpServer } from './server.js';
 
 import type { Diagnostic } from './process-worker.js';
+
+import type { TrustedPrincipal } from './contracts.js';
+
+import { snapshotPrincipal } from './identity.js';
 
 export interface HttpAuthorizationContext {
   readonly method: string;
@@ -34,9 +40,14 @@ export interface HttpOptions {
   maxInFlight?: number;
   requestTimeoutMs?: number;
   shutdownGraceMs?: number;
-  authorize?: (request: HttpAuthorizationContext) => boolean | Promise<boolean>;
+  requirePrincipal?: boolean;
+  authorize?: (
+    request: HttpAuthorizationContext,
+  ) => HttpAuthorizationResult | Promise<HttpAuthorizationResult>;
   diagnostic?: Diagnostic;
 }
+
+export type HttpAuthorizationResult = boolean | { readonly principal: TrustedPrincipal };
 
 const settingsSchema = z
   .object({
@@ -55,6 +66,7 @@ const settingsSchema = z
     maxToolInputDepth: z.number().int().positive().default(64),
     requestTimeoutMs: z.number().int().min(1).max(600000).default(60000),
     shutdownGraceMs: z.number().int().min(0).max(30000).default(5000),
+    requirePrincipal: z.boolean().default(false),
   })
   .strict();
 
@@ -151,6 +163,10 @@ export async function serveHttp(filename: string, options: HttpOptions = {}) {
 
   const settings = settingsSchema.parse(input);
 
+  if (settings.requirePrincipal && !authorize) {
+    throw new Error('requirePrincipal requires an authorize callback');
+  }
+
   const loopback = ['127.0.0.1', 'localhost', '::1'].includes(settings.host);
 
   if (!loopback && (!authorize || !options.allowedHosts?.length)) {
@@ -191,14 +207,20 @@ export async function serveHttp(filename: string, options: HttpOptions = {}) {
     diagnostic,
     maxToolInputElements: settings.maxToolInputElements,
     maxToolInputDepth: settings.maxToolInputDepth,
+    requirePrincipal: settings.requirePrincipal,
   });
 
   await runtime.start();
 
+  // The SDK creates a fresh server per request, but clones legacy Request objects.
+  // Capture the host-authenticated identity in that request's async execution scope.
+  // The SDK server then owns an immutable snapshot; workers never consult this store.
+  const principals = new AsyncLocalStorage<TrustedPrincipal | undefined>();
   const handler = createMcpHandler(
     (context) =>
       createMcpServer(runtime, {
         signal: context.requestInfo?.signal,
+        principal: principals.getStore(),
       }),
     {
       legacy: 'stateless',
@@ -336,9 +358,9 @@ export async function serveHttp(filename: string, options: HttpOptions = {}) {
           }
         }
 
-        if (
-          authorize &&
-          !(await abortable(
+        let principal: TrustedPrincipal | undefined;
+        if (authorize) {
+          const decision = await abortable(
             Promise.resolve(
               authorize({
                 method: request.method!,
@@ -348,11 +370,29 @@ export async function serveHttp(filename: string, options: HttpOptions = {}) {
               }),
             ),
             controller.signal,
-          ))
-        ) {
-          response.setHeader('WWW-Authenticate', 'Bearer realm="mcpack"');
+          );
 
-          throw new HttpRejection(401, 'Unauthorized');
+          let allowed = decision === true;
+          if (
+            typeof decision === 'object' &&
+            decision !== null &&
+            Object.keys(decision).length === 1 &&
+            Object.hasOwn(decision, 'principal')
+          ) {
+            try {
+              principal = snapshotPrincipal(decision.principal, true);
+              allowed = true;
+            } catch {
+              // Do not echo claims or validator details in responses/diagnostics.
+              allowed = false;
+            }
+          }
+
+          if (!allowed || (settings.requirePrincipal && !principal)) {
+            response.setHeader('WWW-Authenticate', 'Bearer realm="mcpack"');
+
+            throw new HttpRejection(401, 'Unauthorized');
+          }
         }
 
         controller.signal.throwIfAborted();
@@ -380,7 +420,7 @@ export async function serveHttp(filename: string, options: HttpOptions = {}) {
           signal: controller.signal,
         });
 
-        const result = await handler.fetch(webRequest);
+        const result = await principals.run(principal, () => handler.fetch(webRequest));
 
         if (response.destroyed || response.writableEnded) {
           await result.body?.cancel();

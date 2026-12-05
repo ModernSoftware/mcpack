@@ -4,6 +4,8 @@ import type { NativeWorker, WorkerContext, CallContext, Handler, JsonObject } fr
 
 import { parentMessage, toolResult, resourceResult, promptResult } from './wire.js';
 
+import { snapshotPrincipal } from './identity.js';
+
 let worker: NativeWorker | undefined;
 
 let context: WorkerContext;
@@ -123,6 +125,12 @@ process.on('message', async (raw) => {
         requestId: message.id,
         signal: controller.signal,
       };
+
+      Object.defineProperty(callContext, 'principal', {
+        value: snapshotPrincipal(message.principal),
+        enumerable: true,
+        writable: false,
+      });
 
       const task = Promise.resolve().then(async () => {
         try {
